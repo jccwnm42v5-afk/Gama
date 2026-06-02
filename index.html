@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Башня</title>
+
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    background:#111;
+    font-family:Arial,sans-serif;
+}
+
+#score{
+    position:fixed;
+    top:10px;
+    left:10px;
+    color:white;
+    font-size:24px;
+    z-index:100;
+}
+
+#game{
+    width:100vw;
+    height:100vh;
+    position:relative;
+    overflow:hidden;
+}
+
+.block{
+    position:absolute;
+    height:40px;
+    border-radius:4px;
+}
+</style>
+</head>
+<body>
+
+<div id="score"></div>
+<div id="game"></div>
+
+<script>
+const game = document.getElementById("game");
+const scoreText = document.getElementById("score");
+
+const BLOCK_HEIGHT = 40;
+
+let blocks = [];
+let current;
+let direction = 1;
+let speed = 4;
+let score = 1;
+let gameOver = false;
+let cameraOffset = 0;
+
+let bestScore =
+    Number(localStorage.getItem("towerBest")) || 0;
+
+function randomColor(){
+    return `hsl(${Math.random()*360},70%,60%)`;
+}
+
+function updateScore(){
+    scoreText.innerHTML =
+        "Высота: " + score +
+        " | Рекорд: " + bestScore;
+}
+
+function createBase(){
+
+    const base = document.createElement("div");
+
+    base.className = "block";
+    base.style.width = "220px";
+    base.style.left =
+        (window.innerWidth/2 - 110) + "px";
+    base.style.bottom = "0px";
+    base.style.background = randomColor();
+
+    game.appendChild(base);
+
+    blocks.push(base);
+
+    updateScore();
+
+    createMovingBlock();
+}
+
+function createMovingBlock(){
+
+    const prev = blocks[blocks.length-1];
+
+    const block = document.createElement("div");
+
+    block.className = "block";
+
+    block.style.width =
+        prev.offsetWidth + "px";
+
+    block.style.left = "0px";
+
+    block.style.bottom =
+        (blocks.length * BLOCK_HEIGHT -
+        cameraOffset) + "px";
+
+    block.style.background = randomColor();
+
+    game.appendChild(block);
+
+    current = block;
+}
+
+function animate(){
+
+    if(gameOver) return;
+
+    let x = current.offsetLeft;
+
+    x += speed * direction;
+
+    if(x <= 0) direction = 1;
+
+    if(
+        x + current.offsetWidth >=
+        window.innerWidth
+    ){
+        direction = -1;
+    }
+
+    current.style.left = x + "px";
+
+    requestAnimationFrame(animate);
+}
+
+function moveCamera(){
+
+    cameraOffset += BLOCK_HEIGHT;
+
+    blocks.forEach(block=>{
+
+        const bottom =
+            parseInt(block.style.bottom);
+
+        block.style.bottom =
+            (bottom - BLOCK_HEIGHT) + "px";
+    });
+}
+
+function placeBlock(){
+
+    if(gameOver) return;
+
+    const prev = blocks[blocks.length-1];
+
+    const prevLeft = prev.offsetLeft;
+    const prevRight =
+        prevLeft + prev.offsetWidth;
+
+    const curLeft = current.offsetLeft;
+    const curRight =
+        curLeft + current.offsetWidth;
+
+    const overlap =
+        Math.min(prevRight,curRight) -
+        Math.max(prevLeft,curLeft);
+
+    if(overlap <= 0){
+
+        gameOver = true;
+
+        scoreText.innerHTML =
+            "🏁 Игра окончена!<br>" +
+            "Высота: " + score +
+            "<br>Рекорд: " + bestScore;
+
+        return;
+    }
+
+    current.style.width =
+        overlap + "px";
+
+    current.style.left =
+        Math.max(prevLeft,curLeft) + "px";
+
+    blocks.push(current);
+
+    score++;
+
+    if(score > bestScore){
+
+        bestScore = score;
+
+        localStorage.setItem(
+            "towerBest",
+            bestScore
+        );
+    }
+
+    updateScore();
+
+    const towerHeight =
+        blocks.length * BLOCK_HEIGHT;
+
+    if(
+        towerHeight >
+        window.innerHeight * 0.6
+    ){
+        moveCamera();
+    }
+
+    if(speed < 12){
+        speed += 0.2;
+    }
+
+    createMovingBlock();
+}
+
+document.addEventListener(
+    "click",
+    placeBlock
+);
+
+document.addEventListener(
+    "touchstart",
+    placeBlock
+);
+
+createBase();
+animate();
+</script>
+
+</body>
+</html>
